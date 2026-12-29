@@ -1,0 +1,7 @@
+__pycache__/
+.qt-venv/
+build/
+dist/
+*.pyc
+*.spec
+qt-preview.png
