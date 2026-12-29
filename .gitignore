@@ -2,6 +2,8 @@ __pycache__/
 .qt-venv/
 build/
 dist/
+target/
+codex-quota-ball.exe
 *.pyc
 *.spec
 qt-preview.png
