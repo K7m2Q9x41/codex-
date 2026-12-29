@@ -12,9 +12,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, QObject, Property, QSettings, QStandardPaths, QTimer, Signal, Slot
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtCore import QLockFile, QObject, Property, QSettings, QStandardPaths, QTimer, Signal, Slot, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter
+from PySide6.QtQuick import QQuickPaintedItem, QQuickWindow
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 
 
 APP_NAME = "Codex Quota Ball"
@@ -301,8 +302,58 @@ class QuotaController(QObject):
         self.client.close()
 
 
+class OrbText(QQuickPaintedItem):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._lines = []
+
+    @Property("QVariantList")
+    def lines(self):
+        return self._lines
+
+    @lines.setter
+    def lines(self, value):
+        self._lines = value
+        self.update()
+
+    def paint(self, painter):
+        if len(self._lines) != 4:
+            return
+        percent, countdown, reset, failed = self._lines
+        mac = QGuiApplication.platformName() == "cocoa"
+        ui = "PingFang SC" if mac else "Microsoft YaHei"
+        digits = QGuiApplication.font().family() if mac else "Segoe UI"
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+
+        def draw_line(baseline, *runs):
+            parts = []
+            for label, family, size, color, bold in runs:
+                font = QFont(family)
+                font.setPixelSize(size)
+                font.setWeight(QFont.Weight.DemiBold if bold else QFont.Weight.Normal)
+                font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+                parts.append((label, font, color, QFontMetrics(font).horizontalAdvance(label)))
+            width = sum(part[3] for part in parts) + 5 * (len(parts) - 1)
+            x = round((self.width() - width) / 2)
+            for label, font, color, advance in parts:
+                painter.setFont(font)
+                painter.setPen(QColor(color))
+                painter.drawText(x, baseline, label)
+                x += advance + 5
+
+        draw_line(62, (percent, digits, 33, "#FFFFFF", True))
+        draw_line(87, ("剩余额度", ui, 14, "#DCE6F2", False))
+        draw_line(117, (countdown, digits, 18, "#FFFFFF", True),
+                  ("后重置", ui, 14, "#DCE6F2", False))
+        draw_line(140, ("读取失败", ui, 14, "#F87171", False) if failed
+                  else (reset, digits, 15, "#99C9EA", False))
+
+
 def main():
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
+    QQuickWindow.setTextRenderType(QQuickWindow.TextRenderType.QtTextRendering)
     app = QGuiApplication([])
+    qmlRegisterType(OrbText, "QuotaDisplay", 1, 0, "OrbText")
     app.setApplicationName(APP_NAME)
     lock_dir = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
     lock_dir.mkdir(parents=True, exist_ok=True)
