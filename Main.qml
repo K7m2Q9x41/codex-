@@ -14,8 +14,8 @@ Window {
     property bool previewExpanded: false
     property string uiFont: Qt.platform.os === "osx" ? "PingFang SC" : "Microsoft YaHei"
     property string dataFont: Qt.platform.os === "osx" ? "SF Pro Display" : "Segoe UI"
-    width: previewExpanded ? 320 : 192
-    height: previewExpanded ? 96 : 192
+    width: previewExpanded ? 320 : 140
+    height: previewExpanded ? 96 : 140
 
     Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -27,15 +27,15 @@ Window {
         id: orb
         x: root.previewExpanded ? 8 : 6
         y: root.previewExpanded ? 8 : 6
-        width: root.previewExpanded ? 80 : 180
+        width: root.previewExpanded ? 80 : 128
         height: width
         radius: width / 2
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#162A45" }
-            GradientStop { position: 0.52; color: "#0B172A" }
-            GradientStop { position: 1.0; color: "#050A13" }
+            GradientStop { position: 0.0; color: "#EAFBF9F5" }
+            GradientStop { position: 0.52; color: "#DDF5F2EC" }
+            GradientStop { position: 1.0; color: "#CBEAE6DE" }
         }
-        border.color: root.previewExpanded ? "#3B82F6" : "#334155"
+        border.color: root.previewExpanded ? "#9AB5A5" : "#B8C6BF"
         border.width: root.previewExpanded ? 2 : 1
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -44,11 +44,11 @@ Window {
 
         Rectangle {
             anchors.centerIn: parent
-            width: parent.width + 12
+            width: parent.width + 8
             height: width
             radius: width / 2
-            color: "#22C55E"
-            opacity: root.previewExpanded ? 0.02 : 0.0
+            color: "#526A5D"
+            opacity: root.previewExpanded ? 0.02 : 0.06
             z: -1
         }
 
@@ -61,15 +61,15 @@ Window {
                 ctx.clearRect(0, 0, width, height)
                 var cx = width / 2
                 var cy = height / 2
-                var r = Math.max(24, width / 2 - 11)
-                ctx.lineWidth = root.previewExpanded ? 5 : 8
+                var r = Math.max(24, width / 2 - (root.previewExpanded ? 11 : 8))
+                ctx.lineWidth = 4
                 ctx.lineCap = "round"
-                ctx.strokeStyle = "#263A57"
+                ctx.strokeStyle = "#50615B"
                 ctx.beginPath()
                 ctx.arc(cx, cy, r, 0, Math.PI * 2)
                 ctx.stroke()
                 if (quota.remaining > 0) {
-                    ctx.strokeStyle = "#22C55E"
+                    ctx.strokeStyle = "#4E8A68"
                     ctx.beginPath()
                     ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * quota.remaining / 100)
                     ctx.stroke()
@@ -95,18 +95,18 @@ Window {
         width: 214
         height: 80
         radius: 40
-        color: "#0B1220"
-        border.color: "#263A57"
+        color: "#E6F7F4EE"
+        border.color: "#AFC3BA"
         border.width: 1
         opacity: root.previewExpanded ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
-        Text { x: 20; y: 16; text: "剩余"; color: "#94A3B8"; font.family: root.uiFont; font.pixelSize: 11; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
-        Text { x: 20; y: 33; text: quota.remaining + "%"; color: "#22C55E"; font.family: root.uiFont; font.pixelSize: 22; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
-        Rectangle { x: 91; y: 18; width: 1; height: 44; color: "#263A57" }
-        Text { x: 111; y: 16; text: "重置倒计时"; color: "#94A3B8"; font.family: root.uiFont; font.pixelSize: 11; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
-        Text { x: 111; y: 34; text: quota.countdown; color: "#F8FAFC"; font.family: "Consolas"; font.pixelSize: 16; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
-        Text { x: 20; y: 57; text: quota.sendStatus; color: quota.error.length > 0 ? "#F87171" : "#22C55E"; font.family: root.uiFont; font.pixelSize: 10; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
-        Text { x: 111; y: 57; text: quota.resetLabel; color: "#7DD3FC"; font.family: root.uiFont; font.pixelSize: 10; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Text { x: 20; y: 16; text: "剩余"; color: "#667067"; font.family: root.uiFont; font.pixelSize: 11; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Text { x: 20; y: 33; text: quota.remaining + "%"; color: "#4B7857"; font.family: root.uiFont; font.pixelSize: 22; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Rectangle { x: 91; y: 18; width: 1; height: 44; color: "#B9C9C1" }
+        Text { x: 111; y: 16; text: "重置倒计时"; color: "#667067"; font.family: root.uiFont; font.pixelSize: 11; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Text { x: 111; y: 34; text: quota.countdown; color: "#27332C"; font.family: "Consolas"; font.pixelSize: 16; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Text { x: 20; y: 57; text: quota.sendStatus; color: quota.error.length > 0 ? "#B34E4E" : "#4B7857"; font.family: root.uiFont; font.pixelSize: 10; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
+        Text { x: 111; y: 57; text: quota.resetLabel; color: "#547866"; font.family: root.uiFont; font.pixelSize: 10; font.bold: true; font.hintingPreference: Font.PreferFullHinting; renderType: Text.QtRendering }
     }
 
     MouseArea {

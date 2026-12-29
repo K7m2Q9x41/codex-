@@ -341,12 +341,12 @@ class OrbText(QQuickPaintedItem):
                 painter.drawText(x, baseline, label)
                 x += advance + 5
 
-        draw_line(62, (percent, digits, 33, "#FFFFFF", True))
-        draw_line(87, ("剩余额度", ui, 14, "#DCE6F2", False))
-        draw_line(117, (countdown, digits, 18, "#FFFFFF", True),
-                  ("后重置", ui, 14, "#DCE6F2", False))
-        draw_line(140, ("读取失败", ui, 14, "#F87171", False) if failed
-                  else (reset, digits, 15, "#99C9EA", False))
+        draw_line(44, (percent, digits, 26, "#21332B", True))
+        draw_line(62, ("剩余额度", ui, 13, "#53645C", False))
+        draw_line(82, (countdown, digits, 15, "#21332B", True),
+                  ("后重置", ui, 13, "#53645C", False))
+        draw_line(99, ("读取失败", ui, 13, "#A64A4A", False) if failed
+                  else (reset, digits, 13, "#4B7D62", False))
 
 
 def main():
