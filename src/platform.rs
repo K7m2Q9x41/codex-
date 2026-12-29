@@ -7,15 +7,17 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MonitorFromPoint, ScreenToClient, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    CombineRgn, CreateEllipticRgn, CreateRoundRectRgn, CreateRectRgn, DeleteObject,
+    GetMonitorInfoW, MonitorFromPoint, ScreenToClient, HGDIOBJ, HRGN, MONITOR_DEFAULTTONEAREST,
+    MONITORINFO, RGN_OR, SetWindowRgn,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, PostMessageW, SetForegroundWindow,
-    SetWindowLongPtrW, SetWindowPos, TrackPopupMenu, GWL_EXSTYLE, GWLP_WNDPROC, MF_SEPARATOR,
-    MF_STRING, TPM_RIGHTBUTTON, TPM_RETURNCMD, WM_CLOSE, WM_NULL, HTCAPTION, HTCLIENT,
-    HTTRANSPARENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    HWND_TOPMOST,
+    SetWindowLongPtrW, SetWindowPos, TrackPopupMenu, GWL_EXSTYLE, GWLP_WNDPROC,
+    MF_SEPARATOR, MF_STRING, TPM_RIGHTBUTTON, TPM_RETURNCMD, WM_CLOSE, WM_NULL, HTCAPTION,
+    HTCLIENT, HTTRANSPARENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, HWND_TOPMOST,
 };
 use windows::core::PCWSTR;
 
@@ -110,6 +112,37 @@ pub fn install_hit_test(hwnd: HWND, mode: HitMode) {
 
 pub fn set_expanded_alpha(hwnd: HWND, alpha: f32) {
     map_insert(&EXPANDED, hwnd.0 as isize, alpha);
+}
+
+/// Clip the orb window to the union of (orb disc + capsule round-rect), so no
+/// pixels exist outside the visible shapes. This is the bullet-proof fallback
+/// for machines where per-pixel GL alpha is not composited (frosted pane bug):
+/// a window region physically removes everything outside the shapes.
+/// The window is a fixed 362x140 with static orb/capsule, so this is set once.
+pub fn apply_orb_window_region(hwnd: HWND) {
+    unsafe {
+        let dpi = GetDpiForWindow(hwnd).max(96) as f32;
+        let s = dpi / 96.0;
+        let scaled = |v: f32| (v * s).round() as i32;
+
+        // Orb + its two soft shadow discs (drawn up to radius 68 around (70,72)).
+        let (cx, cy, r) = (scaled(70.0), scaled(72.0), scaled(69.0));
+        let orb = CreateEllipticRgn(cx - r, cy - r, cx + r, cy + r);
+
+        // Capsule (140,30)-(356,110) plus its 1px offset shadow to (358,114).
+        let (x1, y1, x2, y2) = (scaled(139.0), scaled(29.0), scaled(359.0), scaled(114.0));
+        let rr = scaled(42.0);
+        let capsule = CreateRoundRectRgn(x1, y1, x2, y2, rr * 2, rr * 2);
+
+        let combined: HRGN = CreateRectRgn(0, 0, 0, 0);
+        let _ = CombineRgn(Some(combined), Some(orb), Some(capsule), RGN_OR);
+        if SetWindowRgn(hwnd, Some(combined), true) == 0 {
+            let _ = DeleteObject(HGDIOBJ(combined.0));
+        }
+        // orb/capsule handles were copied by CombineRgn; free the originals.
+        let _ = DeleteObject(HGDIOBJ(orb.0));
+        let _ = DeleteObject(HGDIOBJ(capsule.0));
+    }
 }
 
 /// Pending actions from the native right-click menu: 1 = open details, 2 = refresh.

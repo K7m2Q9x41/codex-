@@ -4,7 +4,7 @@ mod state;
 mod ui;
 
 use eframe::{App, CreationContext, Frame, NativeOptions, egui};
-use platform::{HitMode, apply_window_style, bring_to_front, cursor_screen_pos, hwnd_of, install_hit_test, screen_to_client, set_expanded_alpha};
+use platform::{HitMode, apply_orb_window_region, apply_window_style, bring_to_front, cursor_screen_pos, hwnd_of, install_hit_test, screen_to_client, set_expanded_alpha};
 use state::{AppState, RepaintHub, SharedState, spawn_background};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -75,6 +75,7 @@ impl App for OrbApp {
             self.initialized = true;
             if let Some(hwnd) = hwnd {
                 apply_window_style(hwnd);
+                apply_orb_window_region(hwnd);
                 install_hit_test(hwnd, HitMode::Orb);
             }
             window.set_outer_position(winit::dpi::LogicalPosition::new(42.0, 160.0));
