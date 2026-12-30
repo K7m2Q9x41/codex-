@@ -19,6 +19,6 @@
 - 直接运行 `codex-quota-ball.exe` 即可，单文件、零依赖。
 - 从源码构建：`cargo build --release`，产物在 `target\release\codex-quota-ball.exe`。
 
-配置沿用 `%APPDATA%\CodexQuotaBall\CodexQuotaBall.ini`，单实例锁为 `%APPDATA%\CodexQuotaBall\codex-quota-ball-rust.lock`。
+配置沿用 `%APPDATA%\CodexQuotaBall\CodexQuotaBall.ini`。单实例保护使用 Windows 命名互斥体（`Local\CodexQuotaBallSingleInstance`），进程退出自动释放，无残留锁文件问题。
 
 根目录的 `qt_quota_ball.py`、`Main.qml` 等为早期 Python/Qt 版本，保留作为参考。

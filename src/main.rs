@@ -4,7 +4,7 @@ mod state;
 mod ui;
 
 use eframe::{App, CreationContext, Frame, NativeOptions, egui};
-use platform::{HitMode, apply_orb_window_region, apply_window_style, bring_to_front, cursor_screen_pos, hwnd_of, install_hit_test, screen_to_client, set_expanded_alpha};
+use platform::{HitMode, apply_details_window_region, apply_orb_window_region, apply_window_style, bring_to_front, cursor_screen_pos, hwnd_of, install_hit_test, screen_to_client, set_expanded_alpha};
 use state::{AppState, RepaintHub, SharedState, spawn_background};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,11 +25,13 @@ struct Contexts {
     ui: Arc<Mutex<UiState>>,
     orb_pos: OrbPos,
     stop: Arc<AtomicBool>,
+    /// Held for the whole process lifetime; owns the single-instance mutex.
+    _instance_guard: state::InstanceGuard,
 }
 
 impl Contexts {
     fn new() -> Option<Self> {
-        let _lock = state::acquire_instance_lock()?;
+        let instance_guard = state::acquire_instance_lock()?;
         let repaints: RepaintHub = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new(AppState::new(Arc::clone(&repaints))));
@@ -40,6 +42,7 @@ impl Contexts {
             ui: Arc::new(Mutex::new(UiState::default())),
             orb_pos: Arc::new(Mutex::new(None)),
             stop,
+            _instance_guard: instance_guard,
         })
     }
 }
@@ -226,6 +229,7 @@ fn setup_details_window() {
     let title = windows::core::w!("Codex Quota Ball Details");
     if let Ok(hwnd) = unsafe { FindWindowW(windows::core::PCWSTR::null(), title) } {
         apply_window_style(hwnd);
+        apply_details_window_region(hwnd);
         install_hit_test(hwnd, HitMode::Details);
         DETAILS_HOOKED.store(true, Ordering::Relaxed);
     }

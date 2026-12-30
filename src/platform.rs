@@ -145,6 +145,23 @@ pub fn apply_orb_window_region(hwnd: HWND) {
     }
 }
 
+/// Clip the details window (fixed 360x300) to a round-rect matching the
+/// painted 18px-radius panel. Without this, machines that fail per-pixel
+/// GL alpha show square frosted corners outside the painted rounded panel.
+pub fn apply_details_window_region(hwnd: HWND) {
+    unsafe {
+        let dpi = GetDpiForWindow(hwnd).max(96) as f32;
+        let s = dpi / 96.0;
+        let scaled = |v: f32| (v * s).round() as i32;
+        let (w, h) = (scaled(360.0), scaled(300.0));
+        let rr = scaled(18.0);
+        let rgn = CreateRoundRectRgn(0, 0, w, h, rr * 2, rr * 2);
+        if SetWindowRgn(hwnd, Some(rgn), true) == 0 {
+            let _ = DeleteObject(HGDIOBJ(rgn.0));
+        }
+    }
+}
+
 /// Pending actions from the native right-click menu: 1 = open details, 2 = refresh.
 static PENDING_CMD: AtomicU32 = AtomicU32::new(0);
 

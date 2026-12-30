@@ -2,8 +2,6 @@ use crate::codex::{self, Automation, CodexClient, CodexError, ErrorKind};
 use chrono::{Local, TimeZone};
 use egui::Context;
 use serde_json::Value;
-use std::fs::OpenOptions;
-use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -420,45 +418,43 @@ fn write_last_sent_reset(value: f64) {
     let _ = std::fs::write(path, text);
 }
 
-/// Single-instance lock; returns None if another instance already holds it.
-pub fn acquire_instance_lock() -> Option<std::fs::File> {
-    let appdata = std::env::var_os("APPDATA")?;
-    let dir = PathBuf::from(appdata).join("CodexQuotaBall");
-    std::fs::create_dir_all(&dir).ok()?;
-    let path = dir.join("codex-quota-ball-rust.lock");
-    if let Ok(mut file) = OpenOptions::new().write(true).create_new(true).open(&path) {
-        let pid = std::process::id();
-        let _ = writeln!(file, "{}", pid);
-        let _ = file.flush();
-        return Some(file);
-    }
-    // Stale lock recovery: if the recorded PID is no longer alive, replace it.
-    if let Ok(mut file) = OpenOptions::new().read(true).open(&path) {
-        let mut text = String::new();
-        if file.read_to_string(&mut text).is_ok() {
-            if let Ok(pid) = text.trim().parse::<u32>() {
-                if !is_process_alive(pid) {
-                    let _ = std::fs::remove_file(&path);
-                    return acquire_instance_lock();
-                }
-            }
-        }
-    }
-    None
+/// Single-instance guard backed by a named Win32 mutex. The OS releases the
+/// mutex automatically when the process exits — immune to stale lock files
+/// and PID reuse that break lock-file + pid-alive schemes.
+#[cfg(windows)]
+pub struct InstanceGuard {
+    handle: windows::Win32::Foundation::HANDLE,
 }
 
 #[cfg(windows)]
-fn is_process_alive(pid: u32) -> bool {
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
-    let Ok(handle) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
-        return false;
-    };
-    let _ = unsafe { CloseHandle(handle) };
-    true
+impl Drop for InstanceGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::Foundation::CloseHandle(self.handle);
+        }
+    }
+}
+
+#[cfg(windows)]
+pub fn acquire_instance_lock() -> Option<InstanceGuard> {
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::core::PCWSTR;
+    let name: Vec<u16> = "Local\\CodexQuotaBallSingleInstance\0".encode_utf16().collect();
+    let handle = unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) }.ok()?;
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe {
+            let _ = CloseHandle(handle);
+        }
+        return None;
+    }
+    Some(InstanceGuard { handle })
 }
 
 #[cfg(not(windows))]
-fn is_process_alive(_pid: u32) -> bool {
-    true
+pub struct InstanceGuard;
+
+#[cfg(not(windows))]
+pub fn acquire_instance_lock() -> Option<InstanceGuard> {
+    Some(InstanceGuard)
 }
