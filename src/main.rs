@@ -1,3 +1,6 @@
+// Hide the console window on Windows: this is a GUI app, not a console app.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod codex;
 mod platform;
 mod state;

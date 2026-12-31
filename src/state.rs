@@ -40,8 +40,16 @@ impl AppState {
         let automation = codex::find_automation();
         let default_status = default_send_status(automation.as_ref());
         let last_sent_reset = read_last_sent_reset();
+        let codex_path = codex::find_codex();
+        debug_log(&format!(
+            "startup: codex = {}",
+            codex_path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "NOT FOUND on PATH".into())
+        ));
         Self {
-            client: CodexClient::new(codex::find_codex()),
+            client: CodexClient::new(codex_path),
             automation,
             remaining: 0,
             used: 0,
@@ -195,6 +203,7 @@ pub fn refresh(state: SharedState, manual: bool) {
                 guard.apply_usage(used, reset_at, manual)
             }
             Err(err) => {
+                debug_log(&format!("refresh failed ({}): {}", match err.kind { ErrorKind::NotFound => "not-found", ErrorKind::Timeout => "timeout", ErrorKind::Io => "io", ErrorKind::Rpc => "rpc" }, err.message));
                 guard.read_failed = true;
                 guard.read_error = friendly_read_error(&err);
                 guard.mark_dirty();
@@ -376,6 +385,33 @@ fn config_path() -> Option<PathBuf> {
     let dir = PathBuf::from(appdata).join("CodexQuotaBall");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir.join("CodexQuotaBall.ini"))
+}
+
+/// Append a diagnostic line to %APPDATA%\CodexQuotaBall\debug.log.
+/// The GUI subsystem has no console, so this is the only way to
+/// inspect runtime errors. Capped at ~64 KB to avoid unbounded growth.
+pub fn debug_log(message: &str) {
+    let Some(appdata) = std::env::var_os("APPDATA") else { return };
+    let dir = PathBuf::from(appdata).join("CodexQuotaBall");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let path = dir.join("debug.log");
+    // Trim: keep only the tail when the file grows too large.
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > 64 * 1024 {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                let tail: String = text.chars().skip(text.chars().count() / 2).collect();
+                let _ = std::fs::write(&path, tail);
+            }
+        }
+    }
+    let stamp = chrono::Local::now().format("%m-%d %H:%M:%S");
+    let line = format!("[{}] {}\r\n", stamp, message);
+    use std::io::Write as _;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = f.write_all(line.as_bytes());
+    }
 }
 
 fn read_last_sent_reset() -> f64 {

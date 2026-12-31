@@ -155,11 +155,20 @@ impl CodexClient {
         let exe = self.executable.as_deref().ok_or_else(|| {
             CodexError::new(ErrorKind::NotFound, "找不到 Codex 命令")
         })?;
-        let mut child = Command::new(exe)
-            .args(["app-server", "--stdio"])
+        let mut cmd = Command::new(exe);
+        cmd.args(["app-server", "--stdio"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // CREATE_NO_WINDOW: the GUI-subsystem parent has no console to
+            // inherit, so the console child would otherwise pop up a window
+            // on every spawn.
+            cmd.creation_flags(0x0800_0000);
+        }
+        let mut child = cmd
             .spawn()
             .map_err(|e| CodexError::new(ErrorKind::Io, e.to_string()))?;
         let stdin = child.stdin.take().ok_or_else(|| {
